@@ -138,6 +138,7 @@ ol.steps{padding-left:20px}ol.steps li{margin-bottom:6px}
 .rs{height:32px;border-radius:10px;border:1.5px solid rgba(255,255,255,.55);background:transparent;color:#fff;font-size:13px;font-weight:500;padding:0 11px;cursor:pointer}.rs:hover{background:rgba(255,255,255,.12)}.rs[hidden]{display:none}
 .toast button{margin-left:12px;font:inherit;font-weight:700;color:inherit;background:none;border:0;text-decoration:underline;cursor:pointer}
 .lk{font:inherit;color:inherit;background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}#benr:empty{display:none}#benr{margin-top:2px}
+body.ro #auto,body.ro #reset,body.ro .day .da,body.ro .mza,body.ro .mzx,body.ro #madd,body.ro .mem .x{display:none}body.ro .day>.strip{cursor:default}body.ro .day>.strip::after{display:none}
 #robar .box{margin-bottom:18px;border-color:var(--saf)}
 .bens{display:grid;gap:8px;margin:14px 0}.bens button{font:inherit;text-align:left;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);cursor:pointer}.bens button:hover{border-color:var(--ink)}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;z-index:30;max-width:90vw}
@@ -356,7 +357,10 @@ function soupFor(i,used){const c=all().filter(r=>r.tur==='corba'&&uygun(r));if(!
 
 /* puan, evde, mevsim */
 function chipsX(r){const{up,down}=puanOf(r.id);const z=sezon(r);return (z==='ici'?'<span class="chip qk">Mevsiminde</span>':z==='disi'?'<span class="chip" style="color:var(--mut)">Mevsim dışı</span>':'')+(up?`<span class="chip qk">${up} kişi sevdi</span>`:'')+(down?`<span class="chip qk slow">${down} kişi sevmedi</span>`:'')+(usesEv(r).length?'<span class="chip" style="border-color:var(--saf)">Evdekini kullanır</span>':'')}
-function puanOf(id){const o=(S.puan||{})[id]||{};const ids=new Set(S.aile.map(m=>m.id));let up=0,down=0;for(const[k,v]of Object.entries(o))if(ids.has(k)){if(v>0)up++;else if(v<0)down++}return{up,down}}
+const AK=()=>window.AKSAM&&window.AKSAM.rol?window.AKSAM:null;
+const uyeOf=u=>u&&((S.uye||{})[u]||AK()?.uyeler?.[u]?.m)||'';
+function PUAN(rid){const o={...((S.puan||{})[rid]||{})};const U=AK()?.uyeler||{};for(const d of Object.values(U)){const v=d?.puan?.[rid];if(d?.m&&d.m!=='-'&&v)o[d.m]=v}return o}
+function puanOf(id){const o=PUAN(id);const ids=new Set(S.aile.map(m=>m.id));let up=0,down=0;for(const[k,v]of Object.entries(o))if(ids.has(k)){if(v>0)up++;else if(v<0)down++}return{up,down}}
 function puanW(r){const{up,down}=puanOf(r.id);if(down>up&&down>=Math.ceil(S.aile.length/2))return .1;return (1+.5*up)/(1+.6*down)}
 const evIds=()=>Object.keys(S.evde||{}).filter(i=>I[i]);
 const usesEv=r=>Object.keys(r?.m||{}).filter(i=>(S.evde||{})[i]!=null&&I[i]&&I[i][1]!=='y');
@@ -415,18 +419,27 @@ function otoPlan(only){
 /* ---------- kayıt ---------- */
 /* ---------- "Ben kimim?" eşleştirmesi ---------- */
 let ME=null,CANW=null,dbReady=false,benAsked=false;
-const meM=()=>{const id=ME&&(S.uye||{})[ME];return id&&S.aile.find(m=>m.id===id)||null};
+const meM=()=>{const id=uyeOf(ME);return id&&S.aile.find(m=>m.id===id)||null};
 const ago=t=>{const d=(Date.now()-t)/6e4;if(d<1)return'az önce';if(d<60)return Math.round(d)+' dk önce';if(d<1440)return Math.round(d/60)+' saat önce';const x=new Date(t);return x.getDate()+' '+AY[x.getMonth()]};
 (async()=>{if(!window.claude?.use)return;let u=null;try{u=await window.claude.use('user')}catch(e){}if(!u)return;try{ME=await u.id()}catch(e){}try{CANW=await u.can('data.write')}catch(e){}render();benCheck()})();
-function benCheck(){if(!ME||!dbReady||benAsked||CANW===false)return;if((S.uye||{})[ME])return;benAsked=true;openBen(true)}
-function openBen(ilk){const cur=(S.uye||{})[ME];
+function benCheck(){if(!ME||!dbReady||benAsked||(CANW===false&&!AK()))return;if(uyeOf(ME))return;benAsked=true;openBen(true)}
+function openBen(ilk){const cur=uyeOf(ME);
  $('#modal').innerHTML=`<div class="ov" data-cl><div class="md" role="dialog" aria-modal="true" aria-label="Ailede kimsiniz?" style="max-width:460px"><button class="x" data-cl aria-label="Kapat" style="float:right">×</button><h2 style="margin-top:0">${ilk?'Hoş geldiniz! ':''}Ailede kimsiniz?</h2><p class="small" style="margin:0">Seçiminiz yalnızca bu hesap için geçerli. Yemek puanlarınız sizin adınıza kaydedilir, plan ya da alışveriş listesini değiştirdiğinizde ailenin geri kalanı kimin değiştirdiğini görür.</p>
  <div class="bens">${S.aile.map(m=>`<button data-ben="${esc(m.id)}"${cur===m.id?' aria-pressed="true" style="border-color:var(--ink);font-weight:700"':''}>${esc(m.ad)} <span class="small">· ${esc(GRUP[m.g]?.[0]||'')}</span></button>`).join('')}<button data-ben="-" class="small" style="color:var(--mut)">Listede yokum (Aile sekmesinden kendinizi ekleyebilirsiniz)</button></div></div></div>`}
 function benBar(){const bm=meM();let h='';
  if(ME&&dbReady&&CANW!==false)h=bm?`Siz: <b>${esc(bm.ad)}</b> · <button class="lk" id="benc">değiştir</button>`:`<button class="lk" id="benc">Ailede kim olduğunuzu seçin</button>`;
  const so=S.son;if(so&&so.t&&so.u!==ME&&dbReady){const w=S.aile.find(m=>m.id===so.m)?.ad||'Aileden biri';h+=(h?' · ':'')+`Son değişiklik: ${esc(w)}, ${ago(so.t)}`}
  $('#benr').innerHTML=h;
- if(CANW===false)stat('');const rb=$('#robar');rb.hidden=CANW!==false;if(CANW===false)rb.innerHTML='<section class="box"><b>Bu planı yalnızca görüntüleyebilirsiniz.</b><p class="small" style="margin:4px 0 0">Planı görebilir, tarifleri açabilirsiniz ama yaptığınız değişiklikler yalnızca bu cihazda kalır, aileyle paylaşılmaz. Değişiklik yapmak için uygulamayı paylaşan kişiden düzenleme izni isteyin.</p></section>'}
+ if(CANW===false)stat('');const rb=$('#robar');document.body.classList.toggle('ro',CANW===false);rb.hidden=CANW!==false;if(CANW===false)rb.innerHTML=AK()?`<section class="box"><b>Planı yalnızca görüntüleyebilirsiniz.</b><p class="small" style="margin:4px 0 0">Planı, alışveriş listesini ve tarifleri görebilir, yemekleri kendi adınıza puanlayabilirsiniz. Planı değiştirme yetkisini ailenin yöneticisi verir${(()=>{const a=Object.entries(AK().yetki()).filter(([,r])=>r==='admin').map(([u])=>S.aile.find(m=>m.id===uyeOf(u))?.ad).filter(Boolean);return a.length?' ('+a.map(esc).join(', ')+')':''})()}.</p></section>`:'<section class="box"><b>Bu planı yalnızca görüntüleyebilirsiniz.</b><p class="small" style="margin:4px 0 0">Planı görebilir, tarifleri açabilirsiniz. Değişiklik yapmak için uygulamayı paylaşan kişiden düzenleme izni isteyin.</p></section>'}
+const SAFE_DS=['cl','open','go','ben','mvay','f','pdf','rate','pu','delno','ylk'];const SAFE_ID=['benc','ics','ics2','copy','prev','next','aileyeni','aileayril','ailekopya','ailepay'];
+function roBlock(e){if(CANW!==false)return;const t=e.target.closest?.('button,[data-cl],input,select,textarea,label,.day>.strip');if(!t||t.closest('#ailef'))return;
+ if(t.matches('button,[data-cl]')){const ds=t.dataset;if(SAFE_ID.includes(t.id)||Object.keys(ds).some(k=>SAFE_DS.includes(k))||t.closest('nav'))return}
+ if(t.matches('input')&&(t.id==='q'||t.type==='search'))return;if(t.id==='ailekod')return;
+ e.preventDefault();e.stopPropagation();if(e.type!=='pointerdown')toast('Planı değiştirme yetkiniz yok. '+(AK()?'Ailenin yöneticisinden yetki isteyebilirsiniz.':'Uygulamayı paylaşan kişiden düzenleme izni isteyin.'))}
+document.addEventListener('click',roBlock,true);document.addEventListener('pointerdown',roBlock,true);
+document.addEventListener('change',e=>{if(CANW===false&&e.target.id!=='q'&&e.target.id!=='ailekod'){e.stopPropagation();render()}},true);
+document.addEventListener('submit',e=>{if(CANW===false&&e.target.id!=='ailef'){e.preventDefault();e.stopPropagation();toast('Planı değiştirme yetkiniz yok.')}},true);
+addEventListener('aksam-yetki',e=>{const y=e.detail?.yaz;if(y===CANW)return;CANW=y;render();benCheck()});
 let docRef=null,writing=false,again=false,dirty=false,tmr=null,lastJson='';
 const stat=t=>{$('#stat').textContent=CANW===false?'Yalnızca görüntüleme izniniz var':t};
 function prune(){const ks=Object.keys(S.planlar).sort();while(ks.length>10){const k=ks.shift();delete S.planlar[k];delete S.alis[k];delete S.ekstra[k]}}
@@ -591,6 +604,13 @@ Yalnızca şu JSON nesnesini döndür (kat: ana malzemeye göre; meze, salata ve
 }
 
 /* ---------- aile ---------- */
+function vYetki(){const A=AK();if(!A||!A.rol())return'';const my=A.rol(),Y=A.yetki(),U=A.uyeler||{};
+ const ids=[...new Set([...Object.keys(Y),...Object.keys(U)])];const ad=u=>{const m=S.aile.find(x=>x.id===uyeOf(u));return m?m.ad:'Henüz kim olduğunu seçmemiş cihaz'};
+ const RL={admin:'Yönetici',duzenleyici:'Planı düzenleyebilir',izleyici:'Sadece görüntüler'};
+ const rows=ids.sort((a,b)=>(b===ME)-(a===ME)).map(u=>{const r=Y[u]||'izleyici';const me=u===ME;
+  return `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>${esc(ad(u))}${me?' <span class="mtag">bu cihaz</span>':''}</span>${my==='admin'&&!me?`<select data-yrol="${esc(u)}" aria-label="${esc(ad(u))} için yetki">${Object.entries(RL).map(([k,v])=>`<option value="${k}" ${r===k?'selected':''}>${v}</option>`).join('')}</select>`:`<b class="small">${RL[r]}</b>`}</div>`}).join('');
+ return `<section class="box"><h3>Yetkiler</h3><p class="small" style="margin-top:0">${my==='admin'?'Planı kimlerin değiştirebileceğini siz belirlersiniz. Yetkili kişilerin değişiklikleri tüm ailede görünür; diğerleri planı görür ve yemekleri kendi adına puanlar. Aileye yeni katılanlar “Sadece görüntüler” olarak başlar.':'Yetkileri ailenin yöneticisi belirler.'}</p>${rows}
+ ${my==='admin'?'<p class="small" style="margin:10px 0 0">İpucu: Tarayıcı verileri silinirse o cihazın yöneticiliği kaybolur. Bu yüzden ailede ikinci bir yönetici belirleyin.</p>':''}</section>`}
 function aileBag(){const A=window.AKSAM;if(!A)return'';
  const k=A.kod(),d=A.durum();
  if(!A.firebaseVar)return `<section class="box"><h3>Aileyle paylaşım</h3><p class="small" style="margin:0">Bu kurulumda ortak kayıt ayarlı değil; plan yalnızca bu cihazda saklanıyor. Planı başkasına göndermek için PDF çıktısını kullanabilirsiniz.</p></section>`;
@@ -601,7 +621,7 @@ function aileBag(){const A=window.AKSAM;if(!A)return'';
  const durumT={bagli:'Bağlı · değişiklikler aileyle anında paylaşılıyor',baglaniyor:'Bağlanıyor…',hata:'Bağlanılamadı ('+esc(d.hata)+'); plan şimdilik bu cihazda'}[d.mod]||'';
  return `<section class="box"><h3>Aileyle paylaşım</h3><p class="small" style="margin-top:0">${durumT}</p>
  <p style="margin:6px 0">Aile kodu: <b style="font-size:18px;letter-spacing:.04em">${esc(k)}</b></p>
- <p class="small" style="margin:0 0 10px">Bu bağlantıyı aile üyelerinize gönderin. Açtıklarında otomatik olarak aileye katılırlar. Kodu bilen herkes planı görebilir ve değiştirebilir; yalnızca ailenizle paylaşın.</p>
+ <p class="small" style="margin:0 0 10px">Bu bağlantıyı aile üyelerinize gönderin. Açtıklarında otomatik olarak aileye katılırlar. Bağlantıyla katılan herkes planı görebilir; değiştirme yetkisini yönetici verir. Yine de yalnızca ailenizle paylaşın.</p>
  <div class="row"><button class="btn p" id="ailekopya">Bağlantıyı kopyala</button>${navigator.share?'<button class="btn" id="ailepay">Paylaş…</button>':''}<button class="btn" id="aileayril">Bu cihazı aileden çıkar</button></div>
  <p class="small" style="margin:10px 0 0">Eklediğiniz fotoğraflar yalnızca bu cihazda kalır.</p></section>`}
 function vAile(){
@@ -610,8 +630,9 @@ function vAile(){
  <div class="grid2" style="margin-top:0;align-items:start">
  <section class="box"><h3>Aile üyeleri</h3><p class="small" style="margin-top:0">Yaş grubu porsiyon miktarını etkiler. Toplam: <b>${nf(fam(),1)}</b> yetişkin porsiyonu.</p>
  ${S.aile.map((m,i)=>`<div class="mem"><input type="text" value="${esc(m.ad)}" data-mn="${i}" aria-label="${i+1}. kişinin adı"><select data-mg="${i}" aria-label="Yaş grubu">${Object.entries(GRUP).map(([k,v])=>`<option value="${k}" ${m.g===k?'selected':''}>${v[0]}</option>`).join('')}</select><button class="x" data-md="${i}" aria-label="Kişiyi sil">×</button></div>`).join('')}
- <button class="btn" id="madd">Kişi ekle</button>${dbReady&&ME?`<p class="small" style="margin:14px 0 0">${(()=>{const b=S.aile.filter(m=>Object.values(S.uye||{}).includes(m.id));return b.length?'Uygulamayı kendi cihazından kullananlar: '+b.map(m=>esc(m.ad)+(m.id===meM()?.id?' (siz)':'')).join(', ')+'.':'Henüz kimse kendi cihazını bir aile üyesiyle eşleştirmedi.'})()} ${CANW!==false?'<button class="lk" id="benc">Ben kimim?</button>':''}</p>`:''}</section>
+ <button class="btn" id="madd">Kişi ekle</button>${dbReady&&ME?`<p class="small" style="margin:14px 0 0">${(()=>{const all_=[...Object.values(S.uye||{}),...Object.values(AK()?.uyeler||{}).map(d=>d?.m)];const b=S.aile.filter(m=>all_.includes(m.id));return b.length?'Uygulamayı kendi cihazından kullananlar: '+b.map(m=>esc(m.ad)+(m.id===meM()?.id?' (siz)':'')).join(', ')+'.':'Henüz kimse kendi cihazını bir aile üyesiyle eşleştirmedi.'})()} ${CANW!==false?'<button class="lk" id="benc">Ben kimim?</button>':''}</p>`:''}</section>
  ${aileBag()}
+ ${vYetki()}
  <section class="box"><h3>Beslenme düzeni</h3><div class="styles">${Object.entries(STIL).map(([k,v])=>`<label><input type="radio" name="stil" value="${k}" ${S.stil===k?'checked':''}> <b>${v[0]}</b><br><span class="small">${v[1]}</span></label>`).join('')}</div>
  <label class="tog"><input type="checkbox" id="o-glutensiz" ${S.glutensiz?'checked':''}><span><b>Glutensiz</b><br><span class="small">Un, bulgur ve makarna içeren yemekleri çıkarır.</span></span></label>
  <label class="tog"><input type="checkbox" id="o-hafif" ${S.hafif?'checked':''}><span><b>Karbonhidratı azalt</b><br><span class="small">Pilav yerine salata veya cacık eşlik eder.</span></span></label>
@@ -655,7 +676,7 @@ function openRec(id,toPuan){
  <header><div><p class="small" style="margin:0">${r.tur==='ana'?(KAT[r.kat[0]]?.[0]||''):turAd(r)} · ${r.sure} dakika${r.islat?' · bir gece ıslatma gerekir':''}</p><h2>${esc(r.ad)}</h2></div><button class="x" data-cl aria-label="Kapat">×</button></header>
  <h3>Kişi başı besin değeri</h3><div class="nut"><div><span class="small">Enerji</span><b>${nf(n.kcal)}</b><span class="small">kcal · hedefin %${pct(n.kcal,REF.kcal)}’i</span></div><div><span class="small">Protein</span><b>${nf(n.p)} g</b><span class="small">%${pct(n.p,REF.p)}</span></div><div><span class="small">Karbonhidrat</span><b>${nf(n.k)} g</b></div><div><span class="small">Yağ</span><b>${nf(n.y)} g</b></div><div><span class="small">Lif</span><b>${nf(n.lif,1)} g</b><span class="small">%${pct(n.lif,REF.lif)}</span></div></div>
  <p class="small">Yüzdeler, bir yetişkinin akşam yemeği için yaklaşık hedefe göredir (${REF.kcal} kcal, ${REF.p} g protein, ${REF.lif} g lif).</p>
- ${r.tur==='ana'||r.tur==='meze'||r.tur==='corba'?`<section id="puan" class="box" style="margin:14px 0"><h3 style="margin-bottom:4px">Ailemiz ne dedi?</h3><p class="small" style="margin:0 0 8px">Sevilen yemekler planda daha sık, çoğunluğun sevmediği yemekler çok nadir çıkar.</p>${(()=>{const me=meM()?.id;return [...S.aile].sort((a,b)=>(b.id===me)-(a.id===me))})().map(m=>{const v=((S.puan||{})[r.id]||{})[m.id]||0;return `<div class="row" style="justify-content:space-between;padding:4px 0"><span>${esc(m.ad)}${m.id===meM()?.id?' <span class="mtag">siz</span>':''}</span><span class="seg"><button data-pu="${esc(r.id)}" data-pm="${esc(m.id)}" data-pv="1" aria-pressed="${v>0}">Sevdi</button><button data-pu="${esc(r.id)}" data-pm="${esc(m.id)}" data-pv="-1" aria-pressed="${v<0}">Sevmedi</button></span></div>`}).join('')}</section>`:''}
+ ${r.tur==='ana'||r.tur==='meze'||r.tur==='corba'?`<section id="puan" class="box" style="margin:14px 0"><h3 style="margin-bottom:4px">Ailemiz ne dedi?</h3><p class="small" style="margin:0 0 8px">Sevilen yemekler planda daha sık, çoğunluğun sevmediği yemekler çok nadir çıkar.</p>${(()=>{const me=meM()?.id;return [...S.aile].sort((a,b)=>(b.id===me)-(a.id===me))})().map(m=>{const v=PUAN(r.id)[m.id]||0;return `<div class="row" style="justify-content:space-between;padding:4px 0"><span>${esc(m.ad)}${m.id===meM()?.id?' <span class="mtag">siz</span>':''}</span><span class="seg"><button data-pu="${esc(r.id)}" data-pm="${esc(m.id)}" data-pv="1" aria-pressed="${v>0}">Sevdi</button><button data-pu="${esc(r.id)}" data-pm="${esc(m.id)}" data-pv="-1" aria-pressed="${v<0}">Sevmedi</button></span></div>`}).join('')}</section>`:''}
  <h3>Malzemeler <span class="small" style="font-weight:400">(aileniz için ${nf(fam(),1)} porsiyon)</span></h3><ul class="ings">${Object.entries(r.m).map(([i,g])=>I[i]?`<li>${qty(i,g*sc)} ${esc(I[i][0].toLowerCase())}</li>`:'').join('')}<li>Tuz, baharat</li></ul>
  <h3>Yapılışı</h3><ol class="steps">${(r.a||[]).map(s=>`<li>${esc(s)}</li>`).join('')}</ol>
  <h3>Sağlık açısından</h3><ul style="padding-left:18px">${notes.map(([i])=>`<li><b>${esc(I[i][0])}:</b> ${esc(I[i][7])}</li>`).join('')}</ul>
@@ -853,7 +874,7 @@ document.addEventListener('click',e=>{
  if(t.id==='aileayril'){if(confirm('Bu cihaz aileden çıkarılsın mı? Plan bu cihazda kalır, aile kaydı silinmez.'))window.AKSAM.ayril();return}
  if(t.id==='ailekopya'){const u=window.AKSAM.baglanti();(navigator.clipboard?.writeText(u)||Promise.reject()).then(()=>toast('Bağlantı kopyalandı.'),()=>prompt('Bu bağlantıyı kopyalayın:',u));return}
  if(t.id==='ailepay'){navigator.share({title:'Akşam Menüsü',text:'Ailemizin yemek planına katıl:',url:window.AKSAM.baglanti()}).catch(()=>{});return}
- if(ds.ben!==undefined&&ME){S.uye={...(S.uye||{}),[ME]:ds.ben};$('#modal').innerHTML='';save();render();const m=meM();toast(m?`Hoş geldin ${m.ad}! Puanların artık senin adına kaydedilecek.`:'Tamam. Aile sekmesinden kendini ekleyip sonra seçebilirsin.');return}
+ if(ds.ben!==undefined&&ME){AK()?.uyeKaydet({m:ds.ben});if(CANW!==false){S.uye={...(S.uye||{}),[ME]:ds.ben};save()}else if(AK()){AK().uyeler={...AK().uyeler,[ME]:{...(AK().uyeler[ME]||{}),m:ds.ben}}}$('#modal').innerHTML='';render();const m=meM();toast(m?`Hoş geldin ${m.ad}! Puanların artık senin adına kaydedilecek.`:'Tamam. Aile sekmesinden kendini ekleyip sonra seçebilirsin.');return}
  if(ds.mvay){mvAy=+ds.mvay;render();return}
  if(ds.fav){const id=ds.fav;S.fav=S.fav.includes(id)?S.fav.filter(x=>x!==id):[...S.fav,id];save();render();if($('#modal').innerHTML)openRec(id);return}
  if(ds.ban){const id=ds.ban;S.yasak=S.yasak.includes(id)?S.yasak.filter(x=>x!==id):[...S.yasak,id];if(S.yasak.includes(id))S.fav=S.fav.filter(x=>x!==id);save();render();return}
@@ -868,6 +889,7 @@ document.addEventListener('click',e=>{
  if(t.id==='hreset'){S.hedef=null;save();render();toast('Hedefler varsayılana döndü.');return}
  if(ds.mz){openMeze(+ds.mz);return}
  if(ds.rate){openRec(ds.rate,true);return}
+ if(ds.pu&&CANW===false){if(!AK()){toast('Puan vermek için düzenleme izni gerekiyor.');return}if(ds.pm!==meM()?.id){toast('Yalnızca kendi adınıza puan verebilirsiniz.');return}const cur=PUAN(ds.pu)[ds.pm]||0,v=cur===+ds.pv?0:+ds.pv;AK().puanKaydet(ds.pu,v);const U=AK().uyeler;U[ME]={...(U[ME]||{}),m:ds.pm,puan:{...(U[ME]?.puan||{}),[ds.pu]:v}};openRec(ds.pu,true);return}
  if(ds.pu){const o={...((S.puan||{})[ds.pu]||{})};const v=+ds.pv;if(o[ds.pm]===v)delete o[ds.pm];else o[ds.pm]=v;S.puan={...(S.puan||{}),[ds.pu]:o};save();render();document.querySelectorAll(`[data-pu="${ds.pu}"][data-pm="${ds.pm}"]`).forEach(b=>b.setAttribute('aria-pressed',String(o[ds.pm]===+b.dataset.pv)));return}
  if(ds.evx){const e={...S.evde};delete e[ds.evx];S.evde=e;save();render();return}
  if(t.id==='evclr'){S.evde={};save();render();toast('Evdekiler listesi temizlendi.');return}
@@ -895,6 +917,7 @@ document.addEventListener('change',e=>{
  if(t.id==='saat'){if(/^\d\d:\d\d$/.test(t.value)){S.saat=t.value;save();render()}return}
  if(t.id==='hizli'){S.hizli=+t.value;save();render();return}
  if(t.id==='bol'){S.bol=t.checked;save();render();return}
+ if(ds.yrol){AK()?.rolAyarla(ds.yrol,t.value).then(()=>toast('Yetki güncellendi.'),()=>{toast('Yetki değiştirilemedi.');render()});return}
  if(ds.mg!=null){S.aile[+ds.mg].g=t.value;save();render();return}
  if(ds.mn!=null){S.aile[+ds.mn].ad=t.value.trim().slice(0,30)||'İsimsiz';save();return}
  if(t.name==='stil'){S.stil=t.value;S.hedef=null;save();render();toast('Düzen değişti, hedefler bu düzenin varsayılanlarına döndü. Yeni plan için “Haftayı planla”ya basın.');return}

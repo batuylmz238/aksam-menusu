@@ -30,8 +30,20 @@ const downloads={save:async({filename,data,mimeType})=>{
  const b=data instanceof Blob?data:new Blob([data],{type:mimeType||(/\.ics$/.test(filename)?'text/calendar':'application/octet-stream')});
  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);return{status:'saved'}}};
 
+/* ---- yetkiler: aileler/{kod}.yetki = {uid: 'admin'|'duzenleyici'|'izleyici'} ---- */
+let uid=null,rol=null,ref=null,sonVar=null,sonYetki=null,istendi=false,uyeler={};
+let rolCoz;const rolP=new Promise(r=>rolCoz=r);
+const yay=(n,d)=>window.dispatchEvent(new CustomEvent(n,{detail:d}));
+function rolGuncelle(s){sonVar=s.exists;const y=s.exists?(s.data().yetki||null):null;sonYetki=y;
+ if(!s.metadata.fromCache&&s.exists&&!y&&!istendi){istendi=true;ref.set({yetki:{[uid]:'admin'}},{merge:true}).catch(()=>{})}/* eski aile: ilk açan yönetici olur */
+ const r=!s.exists||!y?'admin':(y[uid]||'izleyici');
+ if(!s.metadata.fromCache||rol==null){if(r!==rol){rol=r;rolCoz(r);yay('aksam-yetki',{rol:r,yaz:r!=='izleyici'})}}}
+
 /* ---- kullanıcı ---- */
-const user={id:async()=>cihaz,can:async()=>true,isOwner:async()=>true,canEdit:async()=>true};
+const user={
+ id:async()=>{await dbP;return uid||cihaz},
+ can:async()=>{const d=await dbP;if(!d)return true;const r=await Promise.race([rolP,new Promise(ok=>setTimeout(()=>ok(null),8000))]);return r==null?null:r!=='izleyici'},
+ isOwner:async()=>{await dbP;return rol==='admin'},canEdit:async()=>{await dbP;return rol==='admin'}};
 
 /* ---- veritabanı: Firebase Firestore (aile kodu varsa) ---- */
 let durum={mod:CFG?(LS('aksam-aile')?'baglaniyor':'kodsuz'):'yerel',hata:''};
@@ -44,11 +56,12 @@ const dbP=(async()=>{
   const app=firebase.apps.length?firebase.app():firebase.initializeApp(CFG);
   await firebase.auth(app).signInAnonymously();
   const fs=firebase.firestore(app);try{await fs.enablePersistence({synchronizeTabs:true})}catch(e){}
-  const ref=fs.collection('aileler').doc(kod);
+  ref=fs.collection('aileler').doc(kod);uid=firebase.auth(app).currentUser.uid;
+  await new Promise(ok=>{let ilk=true;ref.collection('uyeler').onSnapshot(qs=>{const u={};qs.forEach(d=>{u[d.id]=d.data()});uyeler=u;window.AKSAM.uyeler=u;if(ilk){ilk=false;ok()}else yay('aksam-yenile')},()=>ok());setTimeout(ok,6000)});
   durum.mod='bagli';
   return{doc:()=>({
-   onSnapshot:(cb,err)=>ref.onSnapshot({includeMetadataChanges:true},s=>cb({exists:s.exists,metadata:{fromCache:s.metadata.fromCache},data:()=>s.data()}),e=>{durum={mod:'hata',hata:String(e&&e.code||e)};err&&err(e)}),
-   set:v=>ref.set(v)
+   onSnapshot:(cb,err)=>ref.onSnapshot({includeMetadataChanges:true},s=>{rolGuncelle(s);cb({exists:s.exists,metadata:{fromCache:s.metadata.fromCache},data:()=>s.data()})},e=>{durum={mod:'hata',hata:String(e&&e.code||e)};err&&err(e)}),
+   set:v=>{const d={json:v.json,t:v.t};if(sonVar===false||!sonYetki)d.yetki={[uid]:'admin'};return ref.set(d,{merge:true})}
   })};
  }catch(e){durum={mod:'hata',hata:String(e&&e.code||e&&e.message||e)};return null}
 })();
@@ -61,7 +74,11 @@ window.AKSAM={
  baglanti:()=>{const k=LS('aksam-aile');if(!k)return'';const u=new URL(location.href);u.hash='';u.search='?aile='+k;return u.toString()},
  yeniAile:()=>{const k=rnd(4)+'-'+rnd(4)+'-'+rnd(4);LSset('aksam-aile',k);location.reload()},
  katil:k=>{k=String(k||'').trim().toLowerCase();const m=k.match(/aile=([a-z0-9-]{8,40})/);if(m)k=m[1];if(!/^[a-z0-9-]{8,40}$/.test(k))return false;LSset('aksam-aile',k);location.reload();return true},
- ayril:()=>{LSset('aksam-aile',null);location.reload()}
+ ayril:()=>{LSset('aksam-aile',null);location.reload()},
+ uyeler:{},rol:()=>rol,yetki:()=>sonYetki||(uid&&rol?{[uid]:rol}:{}),
+ rolAyarla:(u,r)=>{if(!ref||rol!=='admin'||u===uid||!['admin','duzenleyici','izleyici'].includes(r))return Promise.reject();return ref.set({yetki:{[u]:r}},{merge:true})},
+ uyeKaydet:d=>{if(!ref||!uid)return Promise.resolve();return ref.collection('uyeler').doc(uid).set({...d,t:Date.now()},{merge:true}).catch(()=>{})},
+ puanKaydet:(rid,v)=>{if(!ref||!uid)return Promise.resolve();return ref.collection('uyeler').doc(uid).set({puan:{[rid]:v?v:firebase.firestore.FieldValue.delete()},t:Date.now()},{merge:true}).catch(()=>{})}
 };
 
 /* çevrimdışı çalışma */

@@ -1,12 +1,29 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Her aile tek bir belge: aileler/{aileKodu}. Kodu bilen (anonim girişli) cihazlar okuyup yazabilir.
     match /aileler/{kod} {
-      allow read: if request.auth != null && kod.size() >= 14;
-      allow write: if request.auth != null && kod.size() >= 14
-                   && request.resource.data.keys().hasOnly(['json','t'])
-                   && request.resource.data.json is string;
+      function girisli() { return request.auth != null && kod.size() >= 14; }
+      function gecerli() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['json', 't', 'yetki']) && d.json is string && d.get('yetki', {}) is map;
+      }
+      function yeniRolum() { return request.resource.data.get('yetki', {}).get(request.auth.uid, ''); }
+      function rolum() { return resource.data.get('yetki', {}).get(request.auth.uid, ''); }
+
+      allow read: if girisli();
+      allow create: if girisli() && gecerli() && yeniRolum() == 'admin';
+      allow update: if girisli() && gecerli() && (
+        (rolum() == 'admin' && yeniRolum() == 'admin') ||
+        (rolum() == 'duzenleyici' && request.resource.data.get('yetki', {}) == resource.data.get('yetki', {})) ||
+        (!('yetki' in resource.data) && yeniRolum() == 'admin')
+      );
+
+      // Her cihaz yalnızca kendi kaydını yazar: kim olduğu (m) ve kendi puanları
+      match /uyeler/{uid} {
+        allow read: if request.auth != null;
+        allow write: if request.auth != null && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['m', 'puan', 't']);
+      }
     }
     match /{document=**} { allow read, write: if false; }
   }
