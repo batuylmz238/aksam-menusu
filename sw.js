@@ -1,5 +1,5 @@
 /* Çevrimdışı kullanım: uygulama dosyalarını önbellekte tutar, önce ağı dener. */
-const C='aksam-v2';
+const C='aksam-v3';
 const CORE=['./','index.html','platform.js','config.js','manifest.webmanifest','ikon-192.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
